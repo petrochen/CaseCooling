@@ -9,10 +9,12 @@ internal sealed class Reading
     {
         Cpu = Ccd1 = Ccd2 = Gpu = Water = Pump = Radiator = Intake = M2 = Disk0 = Disk1 = double.NaN;
     }
-    public bool Healthy()
+    public bool M2Healthy() { return M2 >= 400; }
+    public bool Healthy() { return MainCoolingHealthy() && M2Healthy(); }
+    public bool MainCoolingHealthy()
     {
         return Cpu > 0 && Cpu < 110 && Gpu > 0 && Gpu < 115 && Water >= 5 && Water < 65
-            && Pump >= 800 && Radiator >= 350 && Intake >= 330 && M2 >= 400;
+            && Pump >= 800 && Radiator >= 350 && Intake >= 330;
     }
 }
 
@@ -56,7 +58,7 @@ internal sealed class Policy
     public Demand Evaluate(Reading r, double now)
     {
         string fault = null;
-        if (!r.Healthy()) fault = "sensor-or-tach";
+        if (!r.MainCoolingHealthy()) fault = "sensor-or-tach";
         if (r.Cpu >= 87 || r.Ccd1 >= 87 || r.Ccd2 >= 87 || r.Gpu >= 82 ||
             r.Water >= 47 || r.Disk0 >= 65 || r.Disk1 >= 65) fault = "temperature";
         if (fault != null)
@@ -71,6 +73,7 @@ internal sealed class Policy
         if (boosted || r.Cpu >= 85 || r.Ccd1 >= 85 || r.Ccd2 >= 85) top = Math.Max(top, 88);
         int bottom = Math.Max(Curve(r.Cpu, CpuAir), Curve(r.Gpu, GpuAir));
         return new Demand(HoldDown(top, ref rad, ref radAt, now),
-            HoldDown(bottom, ref air, ref airAt, now), 35, "curves");
+            HoldDown(bottom, ref air, ref airAt, now), r.M2Healthy() ? 35 : 100,
+            r.M2Healthy() ? "curves" : "m2-tach");
     }
 }

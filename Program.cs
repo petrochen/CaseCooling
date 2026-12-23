@@ -17,6 +17,12 @@ internal static class Program
         var r=new Reading { Cpu=80,Gpu=66,Water=44.5,Pump=2300,Radiator=1710,Intake=1230,M2=3300 };
         var d=p.Evaluate(r,0);
         Require(d.Radiator==78 && d.Intake==55 && d.M2==35,"Mixed anchor");
+        foreach (double rpm in new[]{0.0,399.0,double.NaN,400.0,3300.0})
+        {
+            r.M2=rpm;
+            d=p.Evaluate(r,0);
+            Require(d.Radiator==78 && d.Intake==55 && d.M2==(rpm>=400 ? 35 : 100),"M.2 isolation and recovery");
+        }
         r.Water=45; Require(p.Evaluate(r,1).Radiator==88,"45 degree boost");
         r.Water=44.6; Require(p.Evaluate(r,3).Radiator==88,"Hysteresis");
         r.Water=44.4; p.Evaluate(r,4); Require(p.Evaluate(r,18).Radiator==78,"Release");
